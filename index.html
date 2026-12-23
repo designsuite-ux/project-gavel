@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Private</title>
-<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f6f7;color:#27323a;font:16px system-ui,sans-serif}main{width:min(90vw,340px);background:#fff;padding:32px;border:1px solid #dfe3e6;border-radius:8px}h1{font-size:21px;font-weight:600;margin:0 0 20px}label{display:block;margin-bottom:8px}input,button{width:100%;font:inherit;padding:12px;border-radius:4px}input{border:1px solid #bdc6cc}button{background:#263f4c;color:white;border:1px solid #263f4c;margin-top:14px;cursor:pointer}button:disabled{opacity:.65}p{color:#a53030;font-size:14px;margin-bottom:0}p:empty{display:none}[hidden]{display:none}</style></head>
-<body><main id="gate" hidden><h1>Private</h1><form id="unlock" autocomplete="off"><label for="pw">Password</label><input id="pw" type="password" autocomplete="off" required><button id="submit">Unlock</button><p id="error" role="alert"></p></form></main>
+<style id="gate-style">body[data-locked]{margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f6f7;color:#27323a;font:16px system-ui,sans-serif}#gate,#gate *{box-sizing:border-box}#gate{width:min(90vw,340px);background:#fff;padding:32px;border:1px solid #dfe3e6;border-radius:8px}#gate h1{font-size:21px;font-weight:600;margin:0 0 20px}#gate label{display:block;margin-bottom:8px}#gate input,#gate button{width:100%;font:inherit;padding:12px;border-radius:4px}#gate input{border:1px solid #bdc6cc}#gate button{background:#263f4c;color:white;border:1px solid #263f4c;margin-top:14px;cursor:pointer}#gate button:disabled{opacity:.65}#gate p{color:#a53030;font-size:14px;margin-bottom:0}#gate p:empty,#gate[hidden]{display:none}</style></head>
+<body data-locked><main id="gate" hidden><h1>Private</h1><form id="unlock" autocomplete="off"><label for="pw">Password</label><input id="pw" type="password" autocomplete="off" required><button id="submit">Unlock</button><p id="error" role="alert"></p></form></main>
 <script>
+(()=>{
 const engine = ((function(){
   const exports = {};
   const cryptoEngine = ((function(){
@@ -635,7 +636,18 @@ function show(expires){
   function check(){if(Date.now()>=exp)lock()}
   setTimeout(lock,Math.max(0,exp-Date.now()));addEventListener('pageshow',check);addEventListener('focus',check);document.addEventListener('visibilitychange',check);
  }.toString()+')('+JSON.stringify(expires)+','+JSON.stringify(cacheKey)+','+JSON.stringify(cookieName)+','+JSON.stringify(cookiePath)+');';
- document.open();document.write(html.replace(/<\/body>/i,'<script>'+guard+'<'+ '/script></body>'));document.close();
+ const parsed=new DOMParser().parseFromString(html,'text/html');
+ const root=document.importNode(parsed.documentElement,true);
+ const scripts=Array.from(root.querySelectorAll('script'));
+ document.replaceChild(root,document.documentElement);
+ for(const original of scripts){
+  const script=document.createElement('script');
+  for(const attr of original.attributes)script.setAttribute(attr.name,attr.value);
+  script.textContent=original.textContent;
+  original.replaceWith(script);
+ }
+ const lockScript=document.createElement('script');lockScript.textContent=guard;document.body.append(lockScript);
+
 }
 async function start(){
  const cached=await recall();
@@ -651,5 +663,6 @@ document.getElementById('unlock').addEventListener('submit',async e=>{
   show(expires);
  }catch{error.textContent='Unable to unlock.'}finally{button.disabled=false}
 });
-start();
+window.addEventListener('load',()=>{start()}, {once:true});
+})();
 </script></body></html>
